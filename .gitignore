@@ -1,0 +1,10 @@
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.exe
+*.pdb
+*.zip
+prototype-error.txt
+Preview/verification.txt
