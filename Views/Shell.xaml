@@ -185,7 +185,7 @@
                 <Viewbox Width="17" Height="17">
                   <Path Data="M3,4 L17,4 17,18 3,18 Z M3,8 L17,8 M6,1 L6,6 M14,1 L14,6" Stroke="#7B8798" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Stretch="Uniform" Width="20" Height="20" />
                 </Viewbox>
-                <TextBlock Text="Ноябрь 2026" FontSize="12" Foreground="#19283E" FontWeight="SemiBold" Margin="10,0,0,0" />
+                <TextBlock Text="Личный учёт" FontSize="12" Foreground="#19283E" FontWeight="SemiBold" Margin="10,0,0,0" />
               </StackPanel>
             </Border>
             <Button x:Name="AddOperation" Style="{StaticResource Primary}">
@@ -202,7 +202,7 @@
       <ContentControl Grid.Row="1" x:Name="PageHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
       <Grid Grid.Row="2" VerticalAlignment="Bottom">
         <TextBlock Text="Ритм · Ваше пространство для финансовых решений" FontSize="10" Foreground="#9CA6B4" FontWeight="Normal" />
-        <TextBlock Text="Демонстрационные данные" FontSize="10" Foreground="#9CA6B4" FontWeight="Normal" HorizontalAlignment="Right" />
+        <TextBlock x:Name="DataNotice" Text="" FontSize="10" Foreground="#9CA6B4" FontWeight="Normal" HorizontalAlignment="Right" />
       </Grid>
     </Grid>
     <Border x:Name="ModalLayer" Grid.ColumnSpan="2" Background="#75111D30" Visibility="Collapsed">
@@ -244,7 +244,7 @@
           <TextBlock Text="Сумма, ₽" FontSize="12" Foreground="#7B8798" FontWeight="SemiBold" Margin="0,0,0,8" />
           <TextBox x:Name="AmountInput" Text="0" FontSize="30" FontWeight="SemiBold" Height="66" />
           <TextBlock Text="Название" FontSize="12" Foreground="#7B8798" FontWeight="SemiBold" Margin="0,20,0,8" />
-          <TextBox x:Name="TitleInput" Text="Покупка продуктов" />
+          <TextBox x:Name="TitleInput" MaxLength="120" Text="Покупка продуктов" />
           <Grid Margin="0,20,0,0">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -266,7 +266,7 @@
             <Grid Grid.Column="1" Margin="8,0,0,0">
               <StackPanel>
                 <TextBlock Text="Счёт" FontSize="12" Foreground="#7B8798" FontWeight="SemiBold" Margin="0,0,0,8" />
-                <ComboBox Style="{StaticResource ModernCombo}" SelectedIndex="0">
+                <ComboBox x:Name="AccountInput" Style="{StaticResource ModernCombo}" SelectedIndex="0">
                   <ComboBoxItem>Основная карта • 4821</ComboBoxItem>
                   <ComboBoxItem>Накопительный счёт</ComboBoxItem>
                 </ComboBox>
@@ -274,10 +274,10 @@
             </Grid>
           </Grid>
           <TextBlock Text="Дата" FontSize="12" Foreground="#7B8798" FontWeight="SemiBold" Margin="0,20,0,8" />
-          <TextBox Text="30.11.2026" />
+          <TextBox x:Name="DateInput" MaxLength="10" />
           <TextBlock Text="Комментарий" FontSize="12" Foreground="#7B8798" FontWeight="SemiBold" Margin="0,20,0,8" />
-          <TextBox Text="" Height="68" TextWrapping="Wrap" VerticalContentAlignment="Top" />
-          <TextBlock Text="Лимит категории: осталось 6 550 ₽" FontSize="11" Foreground="#229B78" FontWeight="Normal" Margin="0,16,0,22" />
+          <TextBox x:Name="CommentInput" MaxLength="500" Text="" Height="68" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+          <TextBlock Text="Операции сохраняются на этом компьютере" FontSize="11" Foreground="#229B78" FontWeight="Normal" Margin="0,16,0,22" />
           <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -293,8 +293,8 @@
         </StackPanel>
       </Border>
     </Border>
-    <Border x:Name="Toast" Grid.Column="1" Background="#17283E" CornerRadius="10" Padding="20,13" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,48" Visibility="Collapsed">
-      <TextBlock x:Name="ToastText" Text="Операция сохранена в макете" FontSize="13" Foreground="White" />
+    <Border x:Name="Toast" Grid.Column="1" MaxWidth="1050" Background="#17283E" CornerRadius="10" Padding="20,13" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,48" Visibility="Collapsed">
+      <TextBlock x:Name="ToastText" TextWrapping="Wrap" Text="Операция сохранена в макете" FontSize="13" Foreground="White" />
     </Border>
   </Grid>
 </UserControl>

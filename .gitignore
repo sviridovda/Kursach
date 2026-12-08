@@ -6,5 +6,7 @@ obj/
 *.exe
 *.pdb
 *.zip
-prototype-error.txt
-Preview/verification.txt
+*-error.txt
+Preview/
+operations.json
+*.tmp
