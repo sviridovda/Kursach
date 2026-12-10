@@ -22,6 +22,7 @@ namespace RitmFinance
         private readonly string[] titles = { "Обзор финансов", "История операций", "Месячный бюджет", "Финансовые цели", "Мои счета", "Финансовая аналитика" };
         private UserControl page;
         private bool income;
+        private Guid? editingId;
         private readonly OperationStore store;
         private List<Operation> operations;
         private string loadError;
@@ -132,19 +133,29 @@ namespace RitmFinance
             { Notify("Укажите дату в формате ДД.ММ.ГГГГ"); return; }
             var operation = new Operation
             {
+                Id = editingId ?? Guid.NewGuid(),
                 Title = title, Amount = amount, IsIncome = income, Date = date,
                 Category = (string)((ComboBoxItem)((ComboBox)shell.FindName("CategoryInput")).SelectedItem).Content,
                 Account = (string)((ComboBoxItem)((ComboBox)shell.FindName("AccountInput")).SelectedItem).Content,
                 Comment = ((TextBox)shell.FindName("CommentInput")).Text.Trim()
             };
-            var updated = new List<Operation>(operations) { operation };
+            bool isEditing = editingId.HasValue;
+            var updated = new List<Operation>(operations);
+            if (isEditing)
+            {
+                int index = updated.FindIndex(item => item.Id == editingId.Value);
+                if (index < 0) { Notify("Операция не найдена. Откройте её заново из истории."); return; }
+                updated[index] = operation;
+            }
+            else updated.Add(operation);
             try { store.Save(updated); }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             { Notify("Не удалось сохранить операцию. Проверьте доступ к папке данных и свободное место."); return; }
             operations = updated;
             CloseDialogs();
-            Navigate("operations");
-            Notify("Операция сохранена");
+            if (isEditing) FilterTransactions();
+            else Navigate("operations");
+            Notify(isEditing ? "Изменения сохранены" : "Операция сохранена");
         }
 
         private void FilterTransactions()
@@ -171,10 +182,10 @@ namespace RitmFinance
             ((TextBlock)page.FindName("OperationCount")).Text = "Показано: " + filtered.Count + " из " + operations.Count + " · суммы за всё время";
         }
 
-        private static Border CreateRow(Operation operation)
+        private Border CreateRow(Operation operation)
         {
             var grid = new Grid();
-            foreach (double width in new[] { 36.0, -1.0, 175.0, 170.0, 120.0 })
+            foreach (double width in new[] { 36.0, -1.0, 175.0, 170.0, 120.0, 42.0 })
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
             string color = operation.IsIncome ? "#229B78" : "#396CF3";
             var badge = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(10), Background = Brush(operation.IsIncome ? "#EAF7F1" : "#ECF2FF"),
@@ -192,7 +203,19 @@ namespace RitmFinance
                     HorizontalAlignment = i == 2 ? HorizontalAlignment.Right : HorizontalAlignment.Stretch };
                 Grid.SetColumn(text, i + 2); grid.Children.Add(text);
             }
-            return new Border { Child = grid, Tag = operation, BorderBrush = Brush("#F0F2F6"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 10, 0, 10) };
+            var edit = new Button
+            {
+                Content = "✎", ToolTip = "Редактировать операцию", Width = 30, Height = 30,
+                Padding = new Thickness(0), Margin = new Thickness(12, 0, 0, 0), FontSize = 18,
+                Style = (Style)Application.Current.FindResource("Secondary")
+            };
+            System.Windows.Automation.AutomationProperties.SetName(edit, "Редактировать: " + operation.Title);
+            edit.Click += delegate { OpenOperation(operation); };
+            Grid.SetColumn(edit, 5); grid.Children.Add(edit);
+            var row = new Border { Child = grid, Tag = operation, Background = Brushes.Transparent, Cursor = Cursors.Hand,
+                BorderBrush = Brush("#F0F2F6"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 10, 0, 10) };
+            row.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e) { OpenOperation(operation); e.Handled = true; };
+            return row;
         }
 
         private static void SetNavColor(DependencyObject item, string color)
@@ -205,15 +228,30 @@ namespace RitmFinance
             foreach (object child in LogicalTreeHelper.GetChildren(item)) SetNavColor(child as DependencyObject, color);
         }
 
-        public void OpenOperation()
+        public void OpenOperation(Operation operation = null)
         {
+            editingId = operation == null ? (Guid?)null : operation.Id;
+            ((TextBlock)shell.FindName("OperationDialogTitle")).Text = operation == null ? "Новая операция" : "Редактировать операцию";
+            ButtonOf(shell, "SaveOperation").Content = operation == null ? "Сохранить операцию" : "Сохранить изменения";
             ((Border)shell.FindName("ModalLayer")).Visibility = Visibility.Visible;
-            ((TextBox)shell.FindName("AmountInput")).Text = "0";
-            ((TextBox)shell.FindName("TitleInput")).Text = "";
-            ((TextBox)shell.FindName("DateInput")).Text = DateTime.Today.ToString("dd.MM.yyyy", Russian);
-            ((TextBox)shell.FindName("CommentInput")).Clear();
+            ((TextBox)shell.FindName("AmountInput")).Text = operation == null ? "0" : operation.Amount.ToString("0.00", Russian);
+            ((TextBox)shell.FindName("TitleInput")).Text = operation == null ? "" : operation.Title;
+            ((TextBox)shell.FindName("DateInput")).Text = (operation == null ? DateTime.Today : operation.Date).ToString("dd.MM.yyyy", Russian);
+            ((TextBox)shell.FindName("CommentInput")).Text = operation == null ? "" : operation.Comment;
             ((ComboBox)shell.FindName("AccountInput")).SelectedIndex = 0;
-            SetType(false);
+            SetType(operation != null && operation.IsIncome);
+            if (operation != null)
+            {
+                SelectItem((ComboBox)shell.FindName("CategoryInput"), operation.Category);
+                SelectItem((ComboBox)shell.FindName("AccountInput"), operation.Account);
+            }
+        }
+
+        private static void SelectItem(ComboBox comboBox, string text)
+        {
+            var item = comboBox.Items.OfType<ComboBoxItem>().FirstOrDefault(candidate => (string)candidate.Content == text);
+            if (item == null) { item = new ComboBoxItem { Content = text }; comboBox.Items.Add(item); }
+            comboBox.SelectedItem = item;
         }
 
         private void SetType(bool value)
@@ -261,6 +299,7 @@ namespace RitmFinance
 
         public void CloseDialogs()
         {
+            editingId = null;
             ((Border)shell.FindName("ModalLayer")).Visibility = Visibility.Collapsed;
             if (goalOverlay != null) goalOverlay.Visibility = Visibility.Collapsed;
         }

@@ -73,6 +73,7 @@
             <ColumnDefinition Width="175" />
             <ColumnDefinition Width="170" />
             <ColumnDefinition Width="120" />
+            <ColumnDefinition Width="42" />
           </Grid.ColumnDefinitions>
           <Grid Grid.Column="0">
             <TextBlock Text="ОПЕРАЦИЯ" FontSize="10" Foreground="#7B8798" FontWeight="SemiBold" />

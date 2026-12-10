@@ -215,7 +215,7 @@
             </Grid.ColumnDefinitions>
             <Grid Grid.Column="0">
               <StackPanel>
-                <TextBlock Text="Новая операция" FontSize="26" Foreground="#19283E" FontWeight="SemiBold" />
+                <TextBlock x:Name="OperationDialogTitle" Text="Новая операция" FontSize="26" Foreground="#19283E" FontWeight="SemiBold" />
                 <TextBlock Text="Сохраните то, что важно учесть." FontSize="13" Foreground="#7B8798" FontWeight="Normal" Margin="0,7,0,0" />
               </StackPanel>
             </Grid>
