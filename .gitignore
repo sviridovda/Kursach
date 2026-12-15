@@ -10,3 +10,8 @@ obj/
 Preview/
 operations.json
 *.tmp
+
+accounts.json
+budgets.json
+goals.json
+Tests/results/

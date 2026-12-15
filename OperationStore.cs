@@ -9,6 +9,8 @@ namespace RitmFinance
     public sealed class OperationStore
     {
         private readonly string path;
+        public string DirectoryPath => Path.GetDirectoryName(path);
+        public string FilePath => path;
 
         public OperationStore(string path)
         {

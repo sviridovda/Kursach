@@ -10,6 +10,7 @@
     <AssemblyName>RitmFinance</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Tests\**\*.cs" />
     <Content Include="Theme.xaml;Views\*.xaml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
