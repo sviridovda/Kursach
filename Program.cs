@@ -23,6 +23,8 @@ namespace RitmFinance
         private UserControl page;
         private bool income;
         private Guid? editingId;
+        private DateTime? periodFrom;
+        private DateTime? periodTo;
         private readonly OperationStore store;
         private List<Operation> operations;
         private string loadError;
@@ -98,9 +100,22 @@ namespace RitmFinance
             }
             if (key == "operations")
             {
-                FilterTransactions();
+                SetPeriod(null, null);
                 ((TextBox)page.FindName("SearchInput")).TextChanged += delegate { FilterTransactions(); };
                 ((ComboBox)page.FindName("FilterType")).SelectionChanged += delegate { FilterTransactions(); };
+                ButtonOf(page, "ApplyPeriod").Click += delegate { ApplyPeriod(); };
+                ButtonOf(page, "ResetPeriod").Click += delegate { SetPeriod(null, null); };
+                ButtonOf(page, "CurrentMonth").Click += delegate
+                {
+                    DateTime today = DateTime.Today;
+                    DateTime first = new DateTime(today.Year, today.Month, 1);
+                    SetPeriod(first, first.AddDays(DateTime.DaysInMonth(today.Year, today.Month) - 1));
+                };
+                foreach (string name in new[] { "PeriodFromInput", "PeriodToInput" })
+                    ((TextBox)page.FindName(name)).KeyDown += delegate(object sender, KeyEventArgs e)
+                    {
+                        if (e.Key == Key.Enter) { ApplyPeriod(); e.Handled = true; }
+                    };
             }
             if (key == "goals")
             {
@@ -153,9 +168,53 @@ namespace RitmFinance
             { Notify("Не удалось сохранить операцию. Проверьте доступ к папке данных и свободное место."); return; }
             operations = updated;
             CloseDialogs();
-            if (isEditing) FilterTransactions();
+            if (page.FindName("TransactionRows") != null) FilterTransactions();
             else Navigate("operations");
-            Notify(isEditing ? "Изменения сохранены" : "Операция сохранена");
+            bool outsidePeriod = (periodFrom.HasValue && operation.Date < periodFrom.Value)
+                || (periodTo.HasValue && operation.Date > periodTo.Value);
+            Notify((isEditing ? "Изменения сохранены" : "Операция сохранена")
+                + (outsidePeriod ? ". Дата операции вне выбранного периода." : ""));
+        }
+
+        private string PeriodCaption()
+        {
+            if (!periodFrom.HasValue && !periodTo.HasValue) return "всё время";
+            if (!periodFrom.HasValue) return "по " + periodTo.Value.ToString("dd.MM.yyyy", Russian);
+            if (!periodTo.HasValue) return "с " + periodFrom.Value.ToString("dd.MM.yyyy", Russian);
+            return periodFrom.Value.ToString("dd.MM.yyyy", Russian) + " — " + periodTo.Value.ToString("dd.MM.yyyy", Russian);
+        }
+
+        private void ApplyPeriod()
+        {
+            string start = ((TextBox)page.FindName("PeriodFromInput")).Text.Trim();
+            string end = ((TextBox)page.FindName("PeriodToInput")).Text.Trim();
+            DateTime from = default(DateTime), to = default(DateTime);
+            string error = null;
+            if ((start.Length > 0 && !DateTime.TryParseExact(start, "dd.MM.yyyy", Russian, DateTimeStyles.None, out from))
+                || (end.Length > 0 && !DateTime.TryParseExact(end, "dd.MM.yyyy", Russian, DateTimeStyles.None, out to)))
+                error = "Введите даты в формате ДД.ММ.ГГГГ.";
+            else if (start.Length > 0 && end.Length > 0 && from > to)
+                error = "Начало периода должно быть не позже окончания.";
+            if (error != null)
+            {
+                var status = (TextBlock)page.FindName("PeriodStatus");
+                status.Text = error + " Период не применён. Показано: " + PeriodCaption() + ".";
+                status.Foreground = Brush("#C63D4B");
+                return;
+            }
+            SetPeriod(start.Length == 0 ? (DateTime?)null : from, end.Length == 0 ? (DateTime?)null : to);
+        }
+
+        private void SetPeriod(DateTime? from, DateTime? to)
+        {
+            periodFrom = from;
+            periodTo = to;
+            ((TextBox)page.FindName("PeriodFromInput")).Text = from.HasValue ? from.Value.ToString("dd.MM.yyyy", Russian) : "";
+            ((TextBox)page.FindName("PeriodToInput")).Text = to.HasValue ? to.Value.ToString("dd.MM.yyyy", Russian) : "";
+            var status = (TextBlock)page.FindName("PeriodStatus");
+            status.Text = "Период: " + PeriodCaption() + ". Пустая дата — без ограничения.";
+            status.Foreground = Brush("#7B8798");
+            FilterTransactions();
         }
 
         private void FilterTransactions()
@@ -163,7 +222,9 @@ namespace RitmFinance
             string query = ((TextBox)page.FindName("SearchInput")).Text.Trim();
             ((TextBlock)page.FindName("SearchPlaceholder")).Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             int kind = ((ComboBox)page.FindName("FilterType")).SelectedIndex;
-            var filtered = operations.Where(item => (kind == 0 || (kind == 1 && !item.IsIncome) || (kind == 2 && item.IsIncome))
+            var periodOperations = operations.Where(item => (!periodFrom.HasValue || item.Date.Date >= periodFrom.Value)
+                && (!periodTo.HasValue || item.Date.Date <= periodTo.Value)).ToList();
+            var filtered = periodOperations.Where(item => (kind == 0 || (kind == 1 && !item.IsIncome) || (kind == 2 && item.IsIncome))
                 && String.Join(" ", item.Title, item.Category, item.Account, item.Comment).IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0)
                 .OrderByDescending(item => item.Date).ThenByDescending(item => operations.IndexOf(item)).ToList();
             var rows = (StackPanel)page.FindName("TransactionRows");
@@ -171,15 +232,18 @@ namespace RitmFinance
             foreach (var operation in filtered) rows.Children.Add(CreateRow(operation));
             if (filtered.Count == 0) rows.Children.Add(new TextBlock
             {
-                Text = operations.Count == 0 ? "Пока нет операций. Добавьте первый доход или расход." : "По вашему запросу ничего не найдено",
+                Text = operations.Count == 0 ? "Пока нет операций. Добавьте первый доход или расход."
+                    : periodOperations.Count == 0 ? "За выбранный период операций нет." : "По вашему запросу ничего не найдено",
                 Foreground = Brush("#7B8798"), Margin = new Thickness(0, 60, 0, 0), HorizontalAlignment = HorizontalAlignment.Center
             });
-            decimal incoming = operations.Where(item => item.IsIncome).Sum(item => item.Amount);
-            decimal outgoing = operations.Where(item => !item.IsIncome).Sum(item => item.Amount);
+            decimal incoming = periodOperations.Where(item => item.IsIncome).Sum(item => item.Amount);
+            decimal outgoing = periodOperations.Where(item => !item.IsIncome).Sum(item => item.Amount);
             ((TextBlock)page.FindName("IncomeTotal")).Text = "+" + Money(incoming);
             ((TextBlock)page.FindName("ExpenseTotal")).Text = "−" + Money(outgoing);
             ((TextBlock)page.FindName("NetTotal")).Text = Money(incoming - outgoing);
-            ((TextBlock)page.FindName("OperationCount")).Text = "Показано: " + filtered.Count + " из " + operations.Count + " · суммы за всё время";
+            ((TextBlock)page.FindName("NetLabel")).Text = periodFrom.HasValue || periodTo.HasValue ? "Итог за период" : "Итог за всё время";
+            ((TextBlock)page.FindName("OperationCount")).Text = "Показано: " + filtered.Count + " из " + periodOperations.Count
+                + " за период · суммы по всем операциям периода";
         }
 
         private Border CreateRow(Operation operation)

@@ -30,7 +30,7 @@
       <Grid Grid.Column="2" Margin="9,0,0,0">
         <Border Background="White" CornerRadius="16" BorderBrush="#E8ECF2" BorderThickness="1" Padding="20,14">
           <StackPanel>
-            <TextBlock Text="Итог за всё время" FontSize="11" Foreground="#7B8798" FontWeight="Normal" />
+            <TextBlock x:Name="NetLabel" Text="Итог за всё время" FontSize="11" Foreground="#7B8798" FontWeight="Normal" />
             <TextBlock x:Name="NetTotal" Text="0,00 ₽" FontSize="22" Foreground="#396CF3" FontWeight="SemiBold" Margin="0,6,0,0" />
           </StackPanel>
         </Border>
@@ -40,6 +40,8 @@
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="60" />
+          <RowDefinition Height="48" />
+          <RowDefinition Height="30" />
           <RowDefinition Height="35" />
           <RowDefinition Height="*" />
           <RowDefinition Height="35" />
@@ -67,7 +69,17 @@
             </Border>
           </Grid>
         </Grid>
-        <Grid Grid.Row="1" Width="1104" HorizontalAlignment="Left" Margin="0,0,0,4">
+        <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Top">
+          <TextBlock Text="Период с" FontSize="12" Foreground="#7B8798" Margin="0,0,10,0" />
+          <TextBox x:Name="PeriodFromInput" Width="140" Height="36" FontSize="12" Padding="10,7" MaxLength="10" ToolTip="Начало периода: ДД.ММ.ГГГГ" AutomationProperties.Name="Начало периода" />
+          <TextBlock Text="по" FontSize="12" Foreground="#7B8798" Margin="12,0" />
+          <TextBox x:Name="PeriodToInput" Width="140" Height="36" FontSize="12" Padding="10,7" MaxLength="10" ToolTip="Конец периода: ДД.ММ.ГГГГ, включительно" AutomationProperties.Name="Конец периода" />
+          <Button x:Name="ApplyPeriod" Content="Применить" Style="{StaticResource Primary}" Height="36" Margin="14,0,0,0" />
+          <Button x:Name="CurrentMonth" Content="Этот месяц" Style="{StaticResource Secondary}" Height="36" Margin="10,0,0,0" />
+          <Button x:Name="ResetPeriod" Content="Всё время" Style="{StaticResource Secondary}" Height="36" Margin="10,0,0,0" />
+        </StackPanel>
+        <TextBlock x:Name="PeriodStatus" Grid.Row="2" Text="Период: всё время" FontSize="11" Foreground="#7B8798" VerticalAlignment="Top" TextWrapping="Wrap" />
+        <Grid Grid.Row="3" Width="1104" HorizontalAlignment="Left" Margin="0,0,0,4">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="175" />
@@ -88,10 +100,10 @@
             <TextBlock Text="СУММА" FontSize="10" Foreground="#7B8798" FontWeight="SemiBold" HorizontalAlignment="Right" />
           </Grid>
         </Grid>
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel x:Name="TransactionRows" />
         </ScrollViewer>
-        <TextBlock x:Name="OperationCount" Text="Операций: 0" FontSize="11" Foreground="#7B8798" FontWeight="Normal" Grid.Row="3" />
+        <TextBlock x:Name="OperationCount" Text="Операций: 0" FontSize="11" Foreground="#7B8798" FontWeight="Normal" Grid.Row="5" />
       </Grid>
     </Border>
   </Grid>
