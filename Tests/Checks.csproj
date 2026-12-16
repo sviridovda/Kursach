@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <StartupObject>Verification</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../RitmFinance.csproj" />
+    <Content Include="../Theme.xaml" Link="Theme.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../Views/*.xaml" Link="Views/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
