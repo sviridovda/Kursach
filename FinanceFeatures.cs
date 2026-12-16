@@ -108,6 +108,7 @@ namespace RitmFinance
                 case "accounts": BuildAccounts(content); break;
                 case "budgets": BuildBudgets(content); break;
                 case "goals": BuildGoals(content); break;
+                case "analytics": BuildAnalytics(content); break;
                 default: content.Children.Add(Card(Label("Раздел готовится к подключению данных."))); break;
             }
         }
