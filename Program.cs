@@ -13,7 +13,7 @@ using System.Windows.Threading;
 
 namespace RitmFinance
 {
-    public sealed class FinanceApp
+    public sealed partial class FinanceApp
     {
         private readonly UserControl shell;
         private readonly ContentControl host;
@@ -42,6 +42,7 @@ namespace RitmFinance
                 operations = new List<Operation>();
                 loadError = "Не удалось прочитать файл операций. Исходный файл сохранён. Закройте приложение и проверьте operations.json в папке RitmFinance в LocalAppData.";
             }
+            LoadFinanceData();
             Application.Current.Resources = (ResourceDictionary)Read("Theme.xaml");
             shell = (UserControl)Read("Views/Shell.xaml");
             host = (ContentControl)shell.FindName("PageHost");
@@ -60,7 +61,7 @@ namespace RitmFinance
             toastTimer.Interval = TimeSpan.FromSeconds(4);
             toastTimer.Tick += delegate { ((Border)shell.FindName("Toast")).Visibility = Visibility.Collapsed; toastTimer.Stop(); };
             Navigate("operations");
-            if (loadError != null) MessageBox.Show(loadError, "Не удалось загрузить операции", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (loadError != null) Notify(loadError);
         }
 
         private static object Read(string relative)
@@ -85,22 +86,26 @@ namespace RitmFinance
             if (index < 0) throw new ArgumentException("Unknown screen: " + key);
             page = (UserControl)Read("Views/" + key + ".xaml");
             host.Content = page;
-            ((TextBlock)shell.FindName("PageTitle")).Text = titles[index] + (key == "operations" ? "" : " · макет");
-            ((TextBlock)shell.FindName("DataNotice")).Text = key == "operations" ? "Операции хранятся на этом компьютере" : "Демонстрационные данные";
+            currentPage = key;
+            ((TextBlock)shell.FindName("PageTitle")).Text = titles[index];
+            ((TextBlock)shell.FindName("DataNotice")).Text = DataStatus();
+            ((TextBlock)shell.FindName("DataNotice")).ToolTip = DataStatus();
+            ((TextBlock)shell.FindName("DataNotice")).Foreground = Brush(loadError != null || dataErrors.Count > 0 ? "#C63D4B" : "#9CA6B4");
             foreach (string nav in pages)
             {
                 Button navButton = ButtonOf(shell, "Nav_" + nav);
                 navButton.Background = Brush(nav == key ? "#2D4572" : "Transparent");
                 SetNavColor(navButton.Content as DependencyObject, nav == key ? "#FFFFFF" : "#A5B2C5");
             }
-            if (key == "overview")
-            {
-                ButtonOf(page, "AllOperations").Click += delegate { Navigate("operations"); };
-                ButtonOf(page, "AllGoals").Click += delegate { Navigate("goals"); };
-            }
+            if (key != "operations") BuildFeaturePage(key);
             if (key == "operations")
             {
+                var accountFilter = (ComboBox)page.FindName("FilterAccount");
+                accountFilter.Items.Add(new ComboBoxItem { Content = "Все счета" });
+                foreach (var account in accounts) accountFilter.Items.Add(new ComboBoxItem { Content = account.Name });
+                accountFilter.SelectedIndex = 0;
                 SetPeriod(null, null);
+                accountFilter.SelectionChanged += delegate { FilterTransactions(); };
                 ((TextBox)page.FindName("SearchInput")).TextChanged += delegate { FilterTransactions(); };
                 ((ComboBox)page.FindName("FilterType")).SelectionChanged += delegate { FilterTransactions(); };
                 ButtonOf(page, "ApplyPeriod").Click += delegate { ApplyPeriod(); };
@@ -116,15 +121,6 @@ namespace RitmFinance
                     {
                         if (e.Key == Key.Enter) { ApplyPeriod(); e.Handled = true; }
                     };
-            }
-            if (key == "goals")
-            {
-                string[] names = { "Новый ноутбук", "Путешествие к морю", "Финансовая подушка" };
-                for (int i = 0; i < 3; i++)
-                {
-                    string selected = names[i];
-                    ButtonOf(page, "GoalTopup" + i).Click += delegate { OpenGoal(selected); };
-                }
             }
         }
 
@@ -143,6 +139,7 @@ namespace RitmFinance
             { Notify("Введите сумму от 0,01 до 999 999 999 999,99 ₽ (до двух знаков после запятой)"); return; }
             string title = ((TextBox)shell.FindName("TitleInput")).Text.Trim();
             if (title.Length == 0) { Notify("Добавьте название операции"); return; }
+            if (((ComboBox)shell.FindName("AccountInput")).SelectedItem == null) { Notify("Создайте активный счёт в разделе «Счета»"); return; }
             DateTime date;
             if (!DateTime.TryParseExact(((TextBox)shell.FindName("DateInput")).Text.Trim(), "dd.MM.yyyy", Russian, DateTimeStyles.None, out date))
             { Notify("Укажите дату в формате ДД.ММ.ГГГГ"); return; }
@@ -169,7 +166,7 @@ namespace RitmFinance
             operations = updated;
             CloseDialogs();
             if (page.FindName("TransactionRows") != null) FilterTransactions();
-            else Navigate("operations");
+            else Navigate(currentPage);
             bool outsidePeriod = (periodFrom.HasValue && operation.Date < periodFrom.Value)
                 || (periodTo.HasValue && operation.Date > periodTo.Value);
             Notify((isEditing ? "Изменения сохранены" : "Операция сохранена")
@@ -222,11 +219,14 @@ namespace RitmFinance
             string query = ((TextBox)page.FindName("SearchInput")).Text.Trim();
             ((TextBlock)page.FindName("SearchPlaceholder")).Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             int kind = ((ComboBox)page.FindName("FilterType")).SelectedIndex;
+            string accountName = ((ComboBoxItem)((ComboBox)page.FindName("FilterAccount")).SelectedItem)?.Content as string;
             var periodOperations = operations.Where(item => (!periodFrom.HasValue || item.Date.Date >= periodFrom.Value)
-                && (!periodTo.HasValue || item.Date.Date <= periodTo.Value)).ToList();
+                && (!periodTo.HasValue || item.Date.Date <= periodTo.Value)
+                && (((ComboBox)page.FindName("FilterAccount")).SelectedIndex <= 0 || item.Account == accountName)).ToList();
             var filtered = periodOperations.Where(item => (kind == 0 || (kind == 1 && !item.IsIncome) || (kind == 2 && item.IsIncome))
                 && String.Join(" ", item.Title, item.Category, item.Account, item.Comment).IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0)
                 .OrderByDescending(item => item.Date).ThenByDescending(item => operations.IndexOf(item)).ToList();
+            visibleOperations = filtered;
             var rows = (StackPanel)page.FindName("TransactionRows");
             rows.Children.Clear();
             foreach (var operation in filtered) rows.Children.Add(CreateRow(operation));
@@ -243,7 +243,7 @@ namespace RitmFinance
             ((TextBlock)page.FindName("NetTotal")).Text = Money(incoming - outgoing);
             ((TextBlock)page.FindName("NetLabel")).Text = periodFrom.HasValue || periodTo.HasValue ? "Итог за период" : "Итог за всё время";
             ((TextBlock)page.FindName("OperationCount")).Text = "Показано: " + filtered.Count + " из " + periodOperations.Count
-                + " за период · суммы по всем операциям периода";
+                + " за период · суммы по периоду и счёту";
         }
 
         private Border CreateRow(Operation operation)
@@ -294,6 +294,8 @@ namespace RitmFinance
 
         public void OpenOperation(Operation operation = null)
         {
+            if (operation == null && !accounts.Any(a => a.IsActive)) { Navigate("accounts"); Notify("Добавьте или включите счёт для новой операции"); return; }
+            CloseDialogs();
             editingId = operation == null ? (Guid?)null : operation.Id;
             ((TextBlock)shell.FindName("OperationDialogTitle")).Text = operation == null ? "Новая операция" : "Редактировать операцию";
             ButtonOf(shell, "SaveOperation").Content = operation == null ? "Сохранить операцию" : "Сохранить изменения";
@@ -302,7 +304,12 @@ namespace RitmFinance
             ((TextBox)shell.FindName("TitleInput")).Text = operation == null ? "" : operation.Title;
             ((TextBox)shell.FindName("DateInput")).Text = (operation == null ? DateTime.Today : operation.Date).ToString("dd.MM.yyyy", Russian);
             ((TextBox)shell.FindName("CommentInput")).Text = operation == null ? "" : operation.Comment;
-            ((ComboBox)shell.FindName("AccountInput")).SelectedIndex = 0;
+            ((TextBlock)shell.FindName("OperationError")).Text = "Операции сохраняются на этом компьютере";
+            ((TextBlock)shell.FindName("OperationError")).Foreground = Brush("#229B78");
+            var accountInput = (ComboBox)shell.FindName("AccountInput");
+            accountInput.Items.Clear();
+            foreach (var account in accounts.Where(a => a.IsActive || (operation != null && a.Name == operation.Account))) accountInput.Items.Add(new ComboBoxItem { Content = account.Name });
+            accountInput.SelectedIndex = 0;
             SetType(operation != null && operation.IsIncome);
             if (operation != null)
             {
@@ -334,42 +341,22 @@ namespace RitmFinance
             categories.SelectedIndex = 0;
         }
 
-        private Border goalOverlay;
-        public void OpenGoal(string name)
-        {
-            if (goalOverlay != null) ((Grid)shell.Content).Children.Remove(goalOverlay);
-            string xaml = "<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Background='#75111D30'>" +
-                "<Border Width='480' Padding='32' CornerRadius='20' Background='White' VerticalAlignment='Center' HorizontalAlignment='Center'><StackPanel>" +
-                "<TextBlock Text='Пополнить цель' FontSize='27' FontWeight='SemiBold'/><TextBlock Text='" + name + "' Foreground='#7B8798' Margin='0,9,0,26' FontSize='14'/>" +
-                "<TextBlock Text='Сумма пополнения, ₽' FontSize='12' Margin='0,0,0,8' Foreground='#7B8798'/><TextBox Name='GoalAmount' Text='5 000' FontSize='30' Height='66'/>" +
-                "<TextBlock Text='Списать со счёта' FontSize='12' Margin='0,22,0,8' Foreground='#7B8798'/><Border Background='#F5F7FB' CornerRadius='9' Padding='16'><StackPanel><TextBlock Text='Основная карта • 4821' FontSize='14' FontWeight='SemiBold'/><TextBlock Text='Доступно 168 450 ₽' Foreground='#7B8798' FontSize='12' Margin='0,6,0,0'/></StackPanel></Border>" +
-                "<TextBlock Text='Ещё один шаг к тому, что важно.' FontSize='12' Foreground='#229B78' Margin='0,22,0,27'/>" +
-                "<Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width='1.5*'/></Grid.ColumnDefinitions><Button Name='CancelGoal' Style='{StaticResource Secondary}' Content='Отмена' Margin='0,0,8,0'/><Button Name='SaveGoal' Style='{StaticResource Primary}' Content='Пополнить' Grid.Column='1' Margin='8,0,0,0'/></Grid>" +
-                "</StackPanel></Border></Border>";
-            goalOverlay = (Border)XamlReader.Parse(xaml);
-            Grid.SetColumnSpan(goalOverlay, 2);
-            ((Grid)shell.Content).Children.Add(goalOverlay);
-            ButtonOf(goalOverlay, "CancelGoal").Click += delegate { CloseDialogs(); };
-            ButtonOf(goalOverlay, "SaveGoal").Click += delegate
-            {
-                decimal amount;
-                string raw = ((TextBox)goalOverlay.FindName("GoalAmount")).Text.Replace(" ", "").Replace(",", ".");
-                if (!decimal.TryParse(raw, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out amount) || amount <= 0 || amount > 168450)
-                { Notify("Введите сумму от 0,01 до 168 450 ₽"); return; }
-                CloseDialogs();
-                Notify("Готово! Цель пополнена в демонстрационном режиме");
-            };
-        }
+        public void OpenGoal(string name) { Navigate("goals"); }
 
         public void CloseDialogs()
         {
             editingId = null;
             ((Border)shell.FindName("ModalLayer")).Visibility = Visibility.Collapsed;
-            if (goalOverlay != null) goalOverlay.Visibility = Visibility.Collapsed;
+            if (formOverlay != null) { ((Grid)shell.Content).Children.Remove(formOverlay); formOverlay = null; }
         }
 
         private void Notify(string message)
         {
+            if (((Border)shell.FindName("ModalLayer")).Visibility == Visibility.Visible)
+            {
+                ((TextBlock)shell.FindName("OperationError")).Text = message;
+                ((TextBlock)shell.FindName("OperationError")).Foreground = Brush("#C63D4B");
+            }
             ((TextBlock)shell.FindName("ToastText")).Text = message;
             ((Border)shell.FindName("Toast")).Visibility = Visibility.Visible;
             toastTimer.Stop(); toastTimer.Start();

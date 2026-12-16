@@ -50,7 +50,7 @@
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="190" />
-            <ColumnDefinition Width="145" />
+            <ColumnDefinition Width="230" />
           </Grid.ColumnDefinitions>
           <Grid Grid.Column="0">
             <TextBox x:Name="SearchInput" Tag="Поиск" ToolTip="Поиск по названию, категории или счёту" Text="" Height="40" />
@@ -64,9 +64,7 @@
             </ComboBox>
           </Grid>
           <Grid Grid.Column="2" Margin="14,0,0,0">
-            <Border Background="#F5F7FB" CornerRadius="8" Padding="14,0">
-              <TextBlock Text="Все счета" FontSize="12" Foreground="#7B8798" FontWeight="Normal" />
-            </Border>
+            <ComboBox x:Name="FilterAccount" Style="{StaticResource ModernCombo}" ToolTip="Фильтр по счёту" />
           </Grid>
         </Grid>
         <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Top">
@@ -103,7 +101,10 @@
         <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel x:Name="TransactionRows" />
         </ScrollViewer>
-        <TextBlock x:Name="OperationCount" Text="Операций: 0" FontSize="11" Foreground="#7B8798" FontWeight="Normal" Grid.Row="5" />
+        <Grid Grid.Row="5" Margin="0,8,0,0">
+          <TextBlock x:Name="OperationCount" Text="Операций: 0" FontSize="11" Foreground="#7B8798" Margin="0,0,190,0" />
+          <Button x:Name="ExportCsv" IsEnabled="False" Content="Экспорт CSV" Style="{StaticResource Secondary}" HorizontalAlignment="Right" Height="30" Width="160" Padding="12,4" ToolTip="Экспорт только показанных операций с учётом всех фильтров" />
+        </Grid>
       </Grid>
     </Border>
   </Grid>

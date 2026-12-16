@@ -202,7 +202,7 @@
       <ContentControl Grid.Row="1" x:Name="PageHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
       <Grid Grid.Row="2" VerticalAlignment="Bottom">
         <TextBlock Text="Ритм · Ваше пространство для финансовых решений" FontSize="10" Foreground="#9CA6B4" FontWeight="Normal" />
-        <TextBlock x:Name="DataNotice" Text="" FontSize="10" Foreground="#9CA6B4" FontWeight="Normal" HorizontalAlignment="Right" />
+        <TextBlock x:Name="DataNotice" Text="" MaxWidth="780" TextTrimming="CharacterEllipsis" FontSize="10" Foreground="#9CA6B4" FontWeight="Normal" HorizontalAlignment="Right" />
       </Grid>
     </Grid>
     <Border x:Name="ModalLayer" Grid.ColumnSpan="2" Background="#75111D30" Visibility="Collapsed">
@@ -277,7 +277,7 @@
           <TextBox x:Name="DateInput" MaxLength="10" />
           <TextBlock Text="Комментарий" FontSize="12" Foreground="#7B8798" FontWeight="SemiBold" Margin="0,20,0,8" />
           <TextBox x:Name="CommentInput" MaxLength="500" Text="" Height="68" TextWrapping="Wrap" VerticalContentAlignment="Top" />
-          <TextBlock Text="Операции сохраняются на этом компьютере" FontSize="11" Foreground="#229B78" FontWeight="Normal" Margin="0,16,0,22" />
+          <TextBlock x:Name="OperationError" TextWrapping="Wrap" Text="Операции сохраняются на этом компьютере" FontSize="11" Foreground="#229B78" FontWeight="Normal" Margin="0,16,0,22" />
           <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -294,7 +294,7 @@
       </Border>
     </Border>
     <Border x:Name="Toast" Grid.Column="1" MaxWidth="1050" Background="#17283E" CornerRadius="10" Padding="20,13" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,48" Visibility="Collapsed">
-      <TextBlock x:Name="ToastText" TextWrapping="Wrap" Text="Операция сохранена в макете" FontSize="13" Foreground="White" />
+      <TextBlock x:Name="ToastText" TextWrapping="Wrap" Text="Изменения сохранены" FontSize="13" Foreground="White" />
     </Border>
   </Grid>
 </UserControl>
