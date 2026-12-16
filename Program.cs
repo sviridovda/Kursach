@@ -341,7 +341,11 @@ namespace RitmFinance
             categories.SelectedIndex = 0;
         }
 
-        public void OpenGoal(string name) { Navigate("goals"); }
+        public void OpenGoal(string name)
+        {
+            var goal = goals.FirstOrDefault(g => g.Name == name);
+            if (goal != null) OpenGoalTopup(goal); else OpenGoalEditor();
+        }
 
         public void CloseDialogs()
         {
