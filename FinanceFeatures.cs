@@ -105,11 +105,11 @@ namespace RitmFinance
             if (loadError != null || dataErrors.Count > 0) content.Children.Add(Card(Label(DataStatus(), 13, "#C63D4B")));
             switch (key)
             {
+                case "overview": BuildOverview(content); break;
                 case "accounts": BuildAccounts(content); break;
                 case "budgets": BuildBudgets(content); break;
                 case "goals": BuildGoals(content); break;
                 case "analytics": BuildAnalytics(content); break;
-                default: content.Children.Add(Card(Label("Раздел готовится к подключению данных."))); break;
             }
         }
         void StartForm(string title)
