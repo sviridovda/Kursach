@@ -106,6 +106,7 @@ namespace RitmFinance
                 accountFilter.SelectedIndex = 0;
                 SetPeriod(null, null);
                 accountFilter.SelectionChanged += delegate { FilterTransactions(); };
+                ButtonOf(page, "ExportCsv").Click += delegate { ChooseCsv(); };
                 ((TextBox)page.FindName("SearchInput")).TextChanged += delegate { FilterTransactions(); };
                 ((ComboBox)page.FindName("FilterType")).SelectionChanged += delegate { FilterTransactions(); };
                 ButtonOf(page, "ApplyPeriod").Click += delegate { ApplyPeriod(); };
