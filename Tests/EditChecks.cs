@@ -79,10 +79,42 @@ public static class EditChecks
         Check(store.Load().Count==3 && store.Load().Single(item=>item.Id==first.Id).Amount==9000m, "retry saves same operation without appending");
         Edit(app,first.Id); Click(shell,"CloseModal"); Click(shell,"AddOperation");
         Check(Field<TextBlock>(shell,"OperationDialogTitle").Text=="Новая операция" && Field<TextBox>(shell,"TitleInput").Text=="", "new operation resets edit mode and fields");
+        Check(Field<Button>(shell,"DeleteOperation").Visibility==Visibility.Collapsed, "delete is hidden for a new operation");
         Field<TextBox>(shell,"TitleInput").Text="Новая запись"; Field<TextBox>(shell,"AmountInput").Text="100";
         Click(shell,"SaveOperation");
         Check(store.Load().Count==4 && store.Load().Single(item=>item.Id==first.Id).Amount==9000m, "adding after edit creates separate operation");
         app.CloseDialogs(); Field<Border>(shell,"Toast").Visibility=Visibility.Collapsed; Capture(app,"editable-history-verified.png");
+
+        var search = Field<TextBox>(page, "SearchInput");
+        var rows = Field<StackPanel>(page, "TransactionRows");
+        search.Text = "Покупк";
+        Edit(app, second.Id);
+        var confirmation = Field<StackPanel>(shell, "DeleteConfirmation");
+        Check(Field<Button>(shell, "DeleteOperation").Visibility == Visibility.Visible, "saved operation can be deleted");
+        Field<TextBox>(shell, "AmountInput").Text = "0";
+        before = File.ReadAllText(path);
+        Click(shell, "DeleteOperation");
+        Check(confirmation.Visibility == Visibility.Visible && File.ReadAllText(path) == before, "delete waits for explicit confirmation");
+        Click(shell, "CancelDeleteOperation");
+        Check(confirmation.Visibility == Visibility.Collapsed && File.ReadAllText(path) == before
+            && Field<TextBox>(shell, "AmountInput").Text == "0", "cancel delete keeps the saved operation and draft");
+
+        Click(shell, "DeleteOperation");
+        using (var locked = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Click(shell, "ConfirmDeleteOperation");
+            Check(confirmation.Visibility == Visibility.Visible && rows.Children.OfType<Border>().Count() == 2,
+                "failed delete keeps confirmation open and both operations visible");
+        }
+        Check(File.ReadAllText(path) == before, "failed delete leaves the saved file intact");
+        Click(shell, "ConfirmDeleteOperation");
+        loaded = store.Load();
+        Check(loaded.Count == 3 && loaded.All(item => item.Id != second.Id) && loaded.Any(item => item.Id == first.Id),
+            "confirmed delete persists only the selected ID even with an invalid unsaved amount");
+        Check(search.Text == "Покупк" && rows.Children.OfType<Border>().Count() == 1
+            && Field<TextBlock>(page, "ExpenseTotal").Text.Contains("100,00")
+            && Field<Border>(shell, "ModalLayer").Visibility == Visibility.Collapsed,
+            "confirmed delete closes the form and refreshes the filtered history and totals");
         return checks;
     }
 }
