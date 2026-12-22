@@ -58,6 +58,17 @@ namespace RitmFinance
             ButtonOf(shell, "TypeExpense").Click += delegate { SetType(false); };
             ButtonOf(shell, "TypeIncome").Click += delegate { SetType(true); };
             ButtonOf(shell, "SaveOperation").Click += delegate { SaveOperation(); };
+            ButtonOf(shell, "DeleteOperation").Click += delegate
+            {
+                SetDeleteConfirmation(true);
+                ButtonOf(shell, "CancelDeleteOperation").Focus();
+            };
+            ButtonOf(shell, "CancelDeleteOperation").Click += delegate
+            {
+                SetDeleteConfirmation(false);
+                ButtonOf(shell, "DeleteOperation").Focus();
+            };
+            ButtonOf(shell, "ConfirmDeleteOperation").Click += delegate { DeleteOperation(); };
             toastTimer.Interval = TimeSpan.FromSeconds(4);
             toastTimer.Tick += delegate { ((Border)shell.FindName("Toast")).Visibility = Visibility.Collapsed; toastTimer.Stop(); };
             Navigate("operations");
@@ -161,17 +172,32 @@ namespace RitmFinance
                 updated[index] = operation;
             }
             else updated.Add(operation);
-            try { store.Save(updated); }
-            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
-            { Notify("Не удалось сохранить операцию. Проверьте доступ к папке данных и свободное место."); return; }
-            operations = updated;
-            CloseDialogs();
-            if (page.FindName("TransactionRows") != null) FilterTransactions();
-            else Navigate(currentPage);
+            if (!TrySaveOperations(updated, "Не удалось сохранить операцию")) return;
             bool outsidePeriod = (periodFrom.HasValue && operation.Date < periodFrom.Value)
                 || (periodTo.HasValue && operation.Date > periodTo.Value);
             Notify((isEditing ? "Изменения сохранены" : "Операция сохранена")
                 + (outsidePeriod ? ". Дата операции вне выбранного периода." : ""));
+        }
+
+        private void DeleteOperation()
+        {
+            if (!editingId.HasValue || ((StackPanel)shell.FindName("DeleteConfirmation")).Visibility != Visibility.Visible) return;
+            if (loadError != null) { Notify("Удаление недоступно: сначала восстановите файл операций"); return; }
+            var updated = operations.Where(operation => operation.Id != editingId.Value).ToList();
+            if (updated.Count == operations.Count) { Notify("Операция не найдена. Откройте её заново из истории."); return; }
+            if (TrySaveOperations(updated, "Не удалось удалить операцию")) Notify("Операция удалена");
+        }
+
+        private bool TrySaveOperations(List<Operation> updated, string error)
+        {
+            try { store.Save(updated); }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
+            { Notify(error + ". Проверьте доступ к папке данных и свободное место."); return false; }
+            operations = updated;
+            CloseDialogs();
+            if (page.FindName("TransactionRows") != null) FilterTransactions();
+            else Navigate(currentPage);
+            return true;
         }
 
         private string PeriodCaption()
@@ -300,6 +326,7 @@ namespace RitmFinance
             editingId = operation == null ? (Guid?)null : operation.Id;
             ((TextBlock)shell.FindName("OperationDialogTitle")).Text = operation == null ? "Новая операция" : "Редактировать операцию";
             ButtonOf(shell, "SaveOperation").Content = operation == null ? "Сохранить операцию" : "Сохранить изменения";
+            ButtonOf(shell, "DeleteOperation").Visibility = operation == null ? Visibility.Collapsed : Visibility.Visible;
             ((Border)shell.FindName("ModalLayer")).Visibility = Visibility.Visible;
             ((TextBox)shell.FindName("AmountInput")).Text = operation == null ? "0" : operation.Amount.ToString("0.00", Russian);
             ((TextBox)shell.FindName("TitleInput")).Text = operation == null ? "" : operation.Title;
@@ -352,7 +379,14 @@ namespace RitmFinance
         {
             editingId = null;
             ((Border)shell.FindName("ModalLayer")).Visibility = Visibility.Collapsed;
+            SetDeleteConfirmation(false);
             if (formOverlay != null) { ((Grid)shell.Content).Children.Remove(formOverlay); formOverlay = null; }
+        }
+
+        private void SetDeleteConfirmation(bool visible)
+        {
+            ((Grid)shell.FindName("OperationActions")).Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+            ((StackPanel)shell.FindName("DeleteConfirmation")).Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void Notify(string message)
